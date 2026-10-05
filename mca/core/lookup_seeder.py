@@ -1,5 +1,6 @@
 from pathlib import Path
 from pprint import pprint
+from random import seed
 
 from babel.core import Locale, UnknownLocaleError
 from babel.localedata import locale_identifiers
@@ -495,10 +496,169 @@ def seed_release_type_lookup():
 		insert_multiple_columns_data(ReleaseTypeLookup,{"alt_type_id": item[0], "name": item[1], "description": item[2]})
 	logger.info(" Release Type Lookup Seeded")
 
+def seed_media_format_lookup():
+    from datetime import date
+
+    MEDIA_FORMAT_DATA = [
+        # (name, rarity, description, date_of_creation)
+
+        # ── CD family ───────────────────────────────────────────────────────────
+        ("Compact Disc",            "Widespread",   "PCM; available in 120mm and 80mm formats.",                                                        date(1982, 1, 1)),
+        ("Copy Control CD",         "Common?",      "Copy-protected CD variant; went out of favor by end of 2006.",                                     date(2001, 1, 1)),
+        ("Data CD",                 None,           "CD used for data storage rather than audio.",                                                       None),
+        ("DTS CD",                  "Very Rare",    "a.k.a. 5.1 Music Disc — DTS Audio.",                                                              date(1992, 1, 1)),
+        ("Enhanced CD",             "Common? Rare?","a.k.a E-CD, CD-Extra, CD-Plus & CD+ — combines music and data tracks in separate sessions.",       date(1995, 1, 1)),
+        ("HDCD",                    "Rare",        "High Definition Compatible Digital. Enhanced sound recording compatible with standard Audio CD.",   date(1995, 1, 1)),
+        ("Mixed Mode CD",           None,           "CD containing both data and audio in one session; typically first track is data, rest are audio.", None),
+        ("CD-R",                    "Common?",      "Recordable CD; write-once optical disc.",                                                          date(1995, 1, 1)),
+        ("8cm CD",                  None,           "80mm diameter Compact Disc, commonly used for singles.",                                            date(1987, 1, 1)),
+        ("Blu-spec CD",             "Common",       "PCM; CD manufactured using Blu-spec process for improved quality.",                                date(2008, 1, 1)),
+        ("Minimax CD",              None,           "Minimax-format Compact Disc.",                                                                     None),
+        ("SHM-CD",                  "Common",       "Super High Material CD. PCM. First re-issues released 21 November 2007.",                         date(2007, 1, 1)),
+        ("HQCD",                    None,           "High Quality CD; uses a special polycarbonate material for improved sound.",                       date(2008, 1, 1)),
+        ("CD+G",                    "Rare",         "Audio CD with Graphics, usually used for karaoke.",                                                date(1985, 1, 1)),
+        ("8cm CD+G",                None,           "80mm diameter CD+G disc.",                                                                        None),
+        ("8cm CD-R",                None,           "Recordable 80mm diameter CD.",                                                                    None),
+        ("Minimax CD",              None,           "Minimax-format Compact Disc.",                                                                    None),
+        ("CD-i",                    "Rare",         "Compact Disc Interactive; Philips multimedia format released in 1991 using the Green Book standard.",  date(1991, 1, 1)),
+
+        # ── Vinyl family ─────────────────────────────────────────────────────────
+        ("Vinyl",                   "Common",       "Analog gramophone record with lateral grooves. Monaural (1948), stereo (1957), quad (1971).",      date(1948, 1, 1)),
+        ("7\" Vinyl",               "Common",       "17cm vinyl single.",                                                                              None),
+        ("10\" Vinyl",              None,           "25cm vinyl record.",                                                                              None),
+        ("12\" Vinyl",              "Common",       "30cm vinyl record.",                                                                              None),
+        ("3\" Vinyl",               "Rare",         "8cm vinyl record (\"8ban\"); originated in Japan in the late 1980s.",                             date(1988, 1, 1)),
+        ("Flexi-disc",              "Common?",      "Phonosheet / Sonosheet / Soundsheet; thin flexible vinyl record.",                                date(1962, 1, 1)),
+        ("7\" Flexi-disc",          "Common?",      "17cm flexi-disc.",                                                                               None),
+        ("VinylDisc",               "Rare?",        "Two-fused-layer disc: silver digital layer (CD or DVD) plus a vinyl record groove on top.",       date(2007, 1, 1)),
+        ("VinylDisc (Vinyl side)",  None,           "Vinyl playback side of a VinylDisc hybrid.",                                                     None),
+        ("VinylDisc (CD side)",     None,           "CD data side of a VinylDisc hybrid.",                                                            None),
+        ("VinylDisc (DVD side)",    None,           "DVD data side of a VinylDisc hybrid.",                                                           None),
+
+        # ── Shellac family ───────────────────────────────────────────────────────
+        ("Shellac",                 "Common?",      "Phonogram record made with shellac.",                                                             date(1921, 1, 1)),
+        ("7\" Shellac",             None,           "17cm shellac record.",                                                                            None),
+        ("10\" Shellac",            None,           "25cm shellac record.",                                                                            None),
+        ("12\" Shellac",            None,           "30cm shellac record.",                                                                            None),
+
+        # ── Acetate family ───────────────────────────────────────────────────────
+        ("Acetate",                 "Rare?",        "Phonogram record made with acetate instead of vinyl.",                                            None),
+        ("7\" Acetate",             None,           "17cm acetate record.",                                                                            None),
+        ("10\" Acetate",            None,           "25cm acetate record.",                                                                            None),
+        ("12\" Acetate",            None,           "30cm acetate record.",                                                                            None),
+
+        # ── Cassette family ───────────────────────────────────────────────────────
+        ("Cassette",                "Common?",      "Analog compact cassette. 1/8 inch wide tape, 1⁷⁄₈ ips. Dolby NR introduced 1970.",              date(1963, 1, 1)),
+        ("Microcassette",           "Rare",         "Analog, 1/8 inch wide tape, mostly mono. 2.4 cm/s or 1.2 cm/s.",                                date(1969, 1, 1)),
+        ("DCC",                     "Very Rare",    "Digital Compact Cassette; introduced by Philips and Matsushita as successor to analog cassette.", date(1992, 1, 1)),
+
+        # ── DVD family ────────────────────────────────────────────────────────────
+        ("DVD",                     None,           "Digital Versatile Disc; general-purpose optical disc format.",                                    date(1996, 1, 1)),
+        ("DVD-Audio",               "Rare? Common?","High-resolution audio DVD format; products delayed until mid 2000.",                             date(1999, 1, 1)),
+        ("DVD-Video",               "Widespread",   "Consumer digital video DVD. First available Japan November 1996, US March 1997.",                 date(1996, 1, 1)),
+        ("DVD-R Video",             None,           "Recordable DVD (DVD-R) authored for video playback; developed by Pioneer 1997.",                 date(1997, 1, 1)),
+        ("Data DVD",                None,           "DVD used for data storage.",                                                                      None),
+        ("Data DVD-R",              None,           "Recordable DVD-R used for data storage.",                                                        None),
+        ("DualDisc",                "Common?",      "Audio on one side (non-redbook), DVD on the other.",                                             date(2003, 1, 1)),
+        ("DualDisc (CD side)",      None,           "CD audio side of a DualDisc.",                                                                   None),
+        ("DualDisc (DVD-Video side)",None,          "DVD-Video side of a DualDisc.",                                                                  None),
+        ("DualDisc (DVD-Audio side)",None,          "DVD-Audio side of a DualDisc.",                                                                  None),
+        ("DualDisc (DVD side)",     None,           "Generic DVD side of a DualDisc.",                                                                None),
+        ("DVDplus",                 "Rare",         "Hybrid disc: CD on one side, DVD on the other.",                                                 date(1999, 1, 1)),
+        ("DVDplus (CD side)",       None,           "CD side of a DVDplus hybrid disc.",                                                              None),
+        ("DVDplus (DVD-Video side)",None,           "DVD-Video side of a DVDplus hybrid disc.",                                                       None),
+        ("DVDplus (DVD-Audio side)",None,           "DVD-Audio side of a DVDplus hybrid disc.",                                                       None),
+        ("MiniDVD",                 None,           "8cm (3-inch) DVD disc; used in DVD-based camcorders and some commercial releases.",               date(2004, 1, 1)),
+        ("MiniDVD-Video",           None,           "8cm DVD-Video disc.",                                                                            None),
+        ("MiniDVD-Audio",           None,           "8cm DVD-Audio disc.",                                                                            None),
+        ("Minimax DVD-Video",       None,           "Minimax-format DVD-Video disc.",                                                                 None),
+        ("Minimax DVD-Audio",       None,           "Minimax-format DVD-Audio disc.",                                                                 None),
+        ("Minimax DVD",             None,           "Minimax-format DVD disc.",                                                                       None),
+
+        # ── Blu-ray family ───────────────────────────────────────────────────────
+        ("Blu-ray",                 "Common",       "High-definition optical disc format.",                                                            date(2006, 1, 1)),
+        ("Blu-ray-R",               None,           "Recordable Blu-ray disc.",                                                                       None),
+        ("Ultra HD Blu-ray",        None,           "4K UHD optical disc; successor to standard Blu-ray, released February 14 2016.",                 date(2016, 1, 1)),
+
+        # ── SACD family ───────────────────────────────────────────────────────────
+        ("SACD",                    "Rare",         "Super Audio CD. High-resolution audio format; intended as CD successor.",                         date(1999, 1, 1)),
+        ("SACD (2 channels)",       None,           "Stereo SACD layer.",                                                                             None),
+        ("SACD (multichannel)",     None,           "Multichannel SACD layer.",                                                                       None),
+        ("Hybrid SACD",             "Rare",         "SACD which also contains an audio layer playable in standard CD players.",                       None),
+        ("Hybrid SACD (CD layer)",  None,           "CD-compatible layer of a Hybrid SACD.",                                                          None),
+        ("Hybrid SACD (SACD layer)",None,           "SACD layer of a Hybrid SACD (unspecified channel count).",                                       None),
+        ("Hybrid SACD (SACD layer, 2 channels)",   None, "Stereo SACD layer of a Hybrid SACD.",                                                       None),
+        ("Hybrid SACD (SACD layer, multichannel)", None, "Multichannel SACD layer of a Hybrid SACD.",                                                  None),
+        ("SHM-SACD",                "Rare",         "SACD manufactured using Super High Material process. First released 23 June 2010.",              date(2010, 1, 1)),
+        ("SHM-SACD (2 channels)",   None,           "Stereo SHM-SACD.",                                                                               None),
+        ("SHM-SACD (multichannel)", None,           "Multichannel SHM-SACD.",                                                                         None),
+
+        # ── Digital / download ────────────────────────────────────────────────────
+        ("Digital Media",           "Widespread",   "All born-digital releases, in any file format.",                                                  None),
+        ("Download Card",           "Common?",      "Physical card with a printed digital download code.",                                             None),
+        ("USB Flash Drive",         "Common?",      "Music distributed on a USB flash drive.",                                                         date(2004, 1, 1)),
+        ("SD Card",                 None,           "Music distributed on an SD memory card.",                                                         None),
+        ("microSD",                 None,           "Music distributed on a microSD memory card.",                                                     None),
+        ("slotMusic",               "Common?",      "SanDisk microSD card preloaded with DRM-free MP3 music from major labels.",                      date(2008, 1, 1)),
+        ("KiT Album",               None,           "Hybrid physical-digital format: NFC/U-NFC device unlocks album content via app; popularized by K-pop (Kihno/KiTbetter, 2014).", date(2014, 1, 1)),
+        ("Playbutton",              "Rare?",        "Wearable badge with built-in MP3 player; music stored in WAV or Ogg Vorbis on 256MB flash; launched February 2011.", date(2011, 1, 1)),
+        ("DataPlay",                "Very Rare",    "Small 32mm optical disc (500MB) for portable music; launched 2001 by DataPlay Inc.; failed commercially by late 2002.", date(2001, 1, 1)),
+
+        # ── Tape formats ─────────────────────────────────────────────────────────
+        ("DAT",                     "Rare",         "Digital Audio Tape.",                                                                             date(1987, 1, 1)),
+        ("Reel-to-reel",            "Rare",         "Analog open-reel magnetic tape recording format.",                                               date(1930, 1, 1)),
+        ("8-Track Cartridge",       "Rare?",        "4-track (1962) / 8-track (1965) / Quad 8-track (1970). Analog, 1/4 inch wide tape, 3¾ ips, endless-loop.", date(1962, 1, 1)),
+        ("Cartridge",               "Rare?",        "Generic audio cartridge format (4-track, 8-track, Quad 8-track).",                               date(1962, 1, 1)),
+        ("PlayTape",                None,           "Compact analog tape cartridge format for consumers.",                                            date(1966, 1, 1)),
+        ("HiPac",                   None,           "Successor to PlayTape; introduced August 1971 in Japan only; discontinued 1973.",                date(1971, 1, 1)),
+
+        # ── Optical disc (video/other) ────────────────────────────────────────────
+        ("LaserDisc",               "Rare?",        "Analog/digital optical video disc.",                                                              date(1978, 1, 1)),
+        ("8\" LaserDisc",           None,           "20cm LaserDisc.",                                                                                None),
+        ("12\" LaserDisc",          None,           "30cm LaserDisc.",                                                                                None),
+        ("VCD",                     "Rare",         "Video CD. Digital format; precursor to DVD.",                                                    date(1993, 1, 1)),
+        ("SVCD",                    "Rare? Common?","Super Video CD. Chinese-developed alternative to DVD-Video.",                                    date(2000, 1, 1)),
+        ("CDV",                     "Rare",         "CD Video. Mixed analog/digital video/audio format; began to disappear by 1991.",                 date(1987, 1, 1)),
+        ("HD-DVD",                  "Rare?",        "High-Definition DVD; abandoned by 2008.",                                                        date(2005, 1, 1)),
+        ("Betamax",                 "Common?",      "Consumer analog videocassette format by Sony; introduced Japan 10 May 1975.",                    date(1975, 1, 1)),
+        ("Betacam SP",              "Rare",         "Professional analog videotape format by Sony (1986); industry broadcast standard until late 1990s.", date(1986, 1, 1)),
+        ("VHS",                     "Common",       "Consumer analog videocassette format.",                                                           date(1976, 1, 1)),
+        ("VHD",                     "Rare",         "Video High Density; capacitance disc video format.",                                             date(1983, 1, 1)),
+        ("CED",                     "Very Rare",    "Capacitance Electronic Disc; stylus-in-groove video disc format.",                               date(1981, 1, 1)),
+        ("UMD",                     "Rare",         "Universal Media Disk. Proprietary format for PlayStation Portable.",                             date(2004, 1, 1)),
+        ("MiniDisc",                "Common",       "Magneto-optical disc using ATRAC compression.",                                                  date(1991, 1, 1)),
+
+        # ── ROM cartridge ─────────────────────────────────────────────────────────
+        ("ROM cartridge",           None,           "Read-only memory cartridge; used for games and interactive software on consoles.",                date(1976, 1, 1)),
+
+        # ── Floppy / disk ─────────────────────────────────────────────────────────
+        ("Floppy Disk",             "Rare?",        "Magnetic floppy disk used as music distribution medium.",                                        date(1971, 1, 1)),
+        ("3.5\" Floppy Disk",       None,           "3.5 inch floppy disk; double-sided HD \"1.44 MB\" disks available from 1986.",                  date(1981, 1, 1)),
+        ("5.25\" Floppy Disk",      None,           "5.25 inch floppy disk.",                                                                         date(1976, 1, 1)),
+        ("Zip Disk",                None,           "High-capacity removable magnetic disk by Iomega; fell out of favor in early 2000s.",              date(1994, 1, 1)),
+
+        # ── Historical / rare physical ────────────────────────────────────────────
+        ("Wax Cylinder",            "Very Rare",    "Mechanical analog recording; hill-and-dale grooves, vertical stylus motion.",                    date(1877, 1, 1)),
+        ("Edison Diamond Disc",     "Rare",         "Vertical-cut disc recording by Thomas Edison.",                                                  date(1912, 1, 1)),
+        ("Piano Roll",              "Very Rare",    "Mechanical digital; perforated paper roll for player pianos.",                                   date(1883, 1, 1)),
+        ("Pathé disc",              "Rare",         "Early vertical-cut gramophone disc by Pathé.",                                                   date(1905, 1, 1)),
+        ("Phonograph record",       None,           "Generic phonograph / gramophone record.",                                                         date(1895, 1, 1)),
+        ("Tefifon",                 "Rare",         "German cartridge tape format using plastic tape with grooves; produced 1936–1965.",               date(1936, 1, 1)),
+        ("Wire recording",          "Rare",         "Analog magnetic wire recording format.",                                                          date(1898, 1, 1)),
+
+        # ── Other ─────────────────────────────────────────────────────────────────
+        ("Other",                   "Rare",         "Use for formats not otherwise listed.",                                                           None),
+    ]
+    for item in MEDIA_FORMAT_DATA:
+        insert_multiple_columns_data(MediaFormatLookup,{"name": item[0], "rarity": item[1], "description": item[2],"data_of_creation":item[3]})
+    logger.info(" Media Format Lookup Seeded")
+
 def seed_all_lookup():
 	'''
 	Seeds all lookup tables with predefined data.
 	'''
+	seed_media_format_lookup()
+	seed_alias_types_lookup()
 	seed_release_type_lookup()
 	seed_version_type_lookup()
 	seed_credit_source_lookup()
