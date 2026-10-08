@@ -501,7 +501,7 @@ class SeedRecordingsFamily():
                 artist_credit_data = {
                     "recording_id":id,
                     "artist_id": artist_id,
-                    "role_id": fetch_id_by_value(ArtistRolesLookup,"name","main_artist"),
+                    "role_id": fetch_id_by_value(ArtistRolesLookup,"name","main artist"),
                     "credit_source_id": fetch_id_by_value(CreditSourceLookup,"name","musicbrainz"),
                     "credit_source_url":api,
                     "credit_order":None,
@@ -526,7 +526,7 @@ class SeedRecordingsFamily():
                     }
                     insert_multiple_columns_data(Artists,artist_data)
                     artist_id = fetch_id_by_value(Artists,"mbid",relation["artist"]["id"])
-                print(relation.get("type"))
+                # print(relation.get("type"))
                 rel_artist_credit_data = {
                     "recording_id":id,
                     "artist_id": artist_id,
@@ -536,6 +536,7 @@ class SeedRecordingsFamily():
                     "credit_order":None,
                     "note": None
                 }
+                # pprint(rel_artist_credit_data)
                 insert_multiple_columns_data(RecordingCredits,rel_artist_credit_data)
         auditor.finish()
 
@@ -603,3 +604,4 @@ class SeedReleasesFamily:
 # SeedWorksFamily().seed_work_credits()
 # SeedRecordingsFamily().seed_recordings_from_works_mb()
 SeedRecordingsFamily().seed_recording_credits_from_mb()
+SeedReleasesFamily().seed_releases_and_media_from_recordings()
