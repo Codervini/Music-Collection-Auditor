@@ -221,7 +221,7 @@ class Recordings(Base):
     duration_ms          = Column(Integer, nullable=True)
     acoustid_fingerprint = Column(Text, nullable=True)
     acoustid_mbid        = Column(String(36), nullable=True)
-    mb_recording_id      = Column(String(36), nullable=True, unique=True)                # MusicBrainz recording ID
+    mbid      			 = Column(String(36), nullable=True, unique=True)                # MusicBrainz recording ID
     isrc                 = Column(ARRAY(String(12)), nullable=True)
     language_id          = Column(SmallInteger, ForeignKey("iso_language_lookup.id"), nullable=True)
     raw_mb_response      = Column(JSONB, nullable=True)
@@ -231,7 +231,7 @@ class Recordings(Base):
 
     __table_args__ = (
         Index("ix_recordings_work_id",              "work_id"),
-        Index("ix_recordings_mb_recording_id",      "mb_recording_id"),
+        Index("ix_recordings_mbid",      			"mbid"),
         Index("ix_recordings_isrc",                 "isrc"),
         Index("ix_recordings_acoustid_fingerprint", "acoustid_fingerprint"),
         Index("ix_recordings_acoustid_mbid",        "acoustid_mbid"),
@@ -284,15 +284,15 @@ class Releases(Base):
 
     id              = Column(UUID(as_uuid=True), primary_key=True, server_default=text("uuidv7()"))
     title           = Column(Text, nullable=False)
-    # type_id         = Column(ARRAY(SmallInteger), ForeignKey("release_type_lookup.id"), nullable=True)
+    primary_type_id = Column(SmallInteger, ForeignKey("release_type_lookup.id"), nullable=True)
     date            = Column(Date, nullable=True)
-    # label           = Column(Text, nullable=True)
     country_id      = Column(SmallInteger, ForeignKey("country_lookup.id"), nullable=True)    # replaces raw country string
     barcode         = Column(String(32), nullable=True)
     mbid   			= Column(String(36), nullable=True)
     # artwork_url     = Column(Text, nullable=True)
     # artwork_local   = Column(Text, nullable=True)
     # raw_mb_response = Column(JSONB, nullable=True)
+    # label           = Column(Text, nullable=True)
     total_discs     = Column(SmallInteger, nullable=True)
     created_at      = Column(TIMESTAMP(timezone=True), nullable=False, server_default=func.now())
     updated_at      = Column(TIMESTAMP(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now())
@@ -305,6 +305,20 @@ class Releases(Base):
         Index("ix_releases_barcode",    "barcode"),
         Index("ix_releases_country_id", "country_id"),
     )
+
+class ReleaseSecondaryType(Base):
+    """
+    All the Secondary Release types of a release.
+    One row per type per release.
+    """
+    __tablename__ = "release_secondary_types"
+
+    release_id = Column(UUID(as_uuid=True), ForeignKey("releases.id", ondelete="CASCADE"), primary_key=True)
+    type_id = Column(SmallInteger, ForeignKey("release_type_lookup.id"), primary_key=True)
+    created_at      = Column(TIMESTAMP(timezone=True), nullable=False, server_default=func.now())
+    updated_at      = Column(TIMESTAMP(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now())
+    updated_by      = Column(String(64), ForeignKey("machines.id"), nullable=True)
+
 
 class ReleaseType(Base):
     """
