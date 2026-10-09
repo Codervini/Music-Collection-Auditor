@@ -434,7 +434,7 @@ class SeedRecordingsFamily():
                         "duration_ms": relation["recording"].get("length"),
                         "acoustid_fingerprint": None,
                         "acoustid_mbid": None,
-                        "mb_recording_id": relation["recording"].get("id"),
+                        "mbid": relation["recording"].get("id"),
                         "isrc": relation["recording"].get("isrcs"),
                         "language_id": None,
                         "raw_mb_response": relation,
@@ -454,7 +454,7 @@ class SeedRecordingsFamily():
                     "duration_ms": record_details.get("length"),
                     "acoustid_fingerprint": None,
                     "acoustid_mbid": None,
-                    "mb_recording_id": record_details.get("id"),
+                    "mbid": record_details.get("id"),
                     "isrc": record_details.get("isrcs"),
                     "language_id": None,
                     "raw_mb_response": record_details,
@@ -479,7 +479,7 @@ class SeedRecordingsFamily():
 
     def seed_recording_credits_from_mb(self):
         auditor = AuditWriter(self.session,seeder_name=inspect.currentframe().f_code.co_name)
-        records_table = get_all_values_of_multiple_column_in_tb(Recordings,["id","official_title","mb_recording_id"],"created_at")
+        records_table = get_all_values_of_multiple_column_in_tb(Recordings,["id","official_title","mbid"],"created_at")
         for record_count, (id, title, mbid) in enumerate(records_table,1):
             api = f"https://musicbrainz.org/ws/2/recording/{mbid}?inc=isrcs+artist-credits+recording-rels+label-rels+artist-rels+work-rels&fmt=json"
             record_details = api_request_handler(api, musicbrainz_session, mb_header)
@@ -545,7 +545,7 @@ class SeedReleasesFamily:
 		self.recordings_tb_data = get_all_values_of_multiple_column_in_tb(Recordings,["id","official_title","mbid"])
 		self.session = SESSION_MANAGER()
 	def _fetch_releases(self,mbid,offset,limit=100):
-		api=f"https://musicbrainz.org/ws/2/release?recording={mbid}&offset={offset}&limit={limit}&inc=media&fmt=json"
+		api=f"https://musicbrainz.org/ws/2/release?recording={mbid}&offset={offset}&limit={limit}&inc=media+release-groups&fmt=json"
 		return api_request_handler(api,musicbrainz_session,mb_header)
 	def _releases(self,mbid):
 		releases = []
@@ -556,30 +556,42 @@ class SeedReleasesFamily:
 				additional_batch = self._fetch_releases(mbid,offset,100)
 				releases.extend(additional_batch.get("releases"))
 		return releases
-
 	def seed_releases_and_media_from_recordings(self):
 		auditor = AuditWriter(self.session,seeder_name=inspect.currentframe().f_code.co_name)
+		logger.info(f"---------------------------Starting to seed releases for {len(self.recordings_tb_data)} recordings from Musicbrainz---------------------------")
 		for recording_count , (id,name,mbid) in enumerate(self.recordings_tb_data,1):
+			logger.info(f" Processing releases for {recording_count}/{len(self.recordings_tb_data)} recording")
 			if not mbid:
 				logger.warning(f" Empty MBID, skipping | id: {id}")
 				continue
 			releases = self._releases(mbid)
 
-			for release in releases:
-				# Release
+			for release_count, release in enumerate(releases,1):
+				logger.info(f" Processing {release_count}/{len(releases)}")
+				# Release (except Secondary release/release-group type)
 				data = {
 	    			"title":release.get("title"),
-				    # "type_id": fetch_id_by_value(ReleaseTypeLookup,"alt_type_id",release.get("")) # TBD
+				    "primary_type_id": fetch_id_by_value(ReleaseTypeLookup,"name",release["release-group"].get("primary-type")),
 				    "date": release.get("date"),
-				    # label:
 				    "country_id": fetch_id_by_value(CountryLookup, "alpha2", release.get("country")),
 				    "barcode": release.get("barcode"),
-				    "mb_release_id": release.get("id"),
+				    "mbid": release.get("id"),
+					# label:
 				    # "total_discs"
 				}
-
+				insert_multiple_columns_data(Releases,data)
 				release_media = release["media"]
 				release_id = fetch_id_by_value(Releases,"mbid",mbid)
+				secondary_release_type = release["release-group"].get("secondary-types", None)
+
+				# Secondary Release-group type
+				if release_id and release_media:
+					for type in secondary_release_type:
+						data = {
+						"release_id": release_id,
+                            "type_id": fetch_id_by_value(ReleaseTypeLookup,"name",type)
+						}
+						insert_multiple_columns_data(ReleaseSecondaryType,data)
 
 				# Release Media
 				if release_id and release_media:
@@ -603,5 +615,5 @@ class SeedReleasesFamily:
 # SeedWorksFamily().seed_works_mb()
 # SeedWorksFamily().seed_work_credits()
 # SeedRecordingsFamily().seed_recordings_from_works_mb()
-SeedRecordingsFamily().seed_recording_credits_from_mb()
+# SeedRecordingsFamily().seed_recording_credits_from_mb()
 SeedReleasesFamily().seed_releases_and_media_from_recordings()
