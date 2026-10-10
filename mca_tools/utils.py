@@ -1,9 +1,11 @@
-from uuid_extensions import uuid7, uuid7str
-import requests
-from mca.core.logger import set_logger
-from datetime import date
 import time
+from datetime import date
+
+import requests
 from requests_cache import CachedSession
+from uuid_extensions import uuid7
+
+from mca.core.logger import set_logger
 
 logger = set_logger(__name__)
 
@@ -20,7 +22,7 @@ def api_request_handler(api, session:CachedSession, header=None, retries=5):
                 case _:
                     response = session.get(api, headers=header)
 
-            logger.info(f"API response: {response} | status={response.status_code} | cached={response.from_cache}")
+            logger.debug(f"API response: {response} | status={response.status_code} | cached={response.from_cache}")
 
             if response.status_code == 404:
                 logger.warning(f"Resource not found | status={response.status_code} | url={api}")
@@ -32,7 +34,7 @@ def api_request_handler(api, session:CachedSession, header=None, retries=5):
                 if session.service == "musicbrainz" and not response.from_cache:
                     time.sleep(1)
                 return data
-            
+
             logger.warning(f"API request failed | attempt={attempt}/{retries} | status={response.status_code} | url={api}")
 
             if response.status_code == 503:
@@ -46,7 +48,7 @@ def api_request_handler(api, session:CachedSession, header=None, retries=5):
                 continue
             raise
     raise RuntimeError(f"API request failed after {retries} attempts: {api}")
-    
+
 def coerce_to_date(value: str | None) -> date | None:
     if not value:
         return None
