@@ -58,6 +58,23 @@ def discover_similar_artists_lastfm(artist,mbid = "",limit:int = 50):
     logger.info(f"Discovered {len(data)} similar artists for {artist}")
     return data
 
+def is_valid_full_date(value):
+    try:
+        return datetime.strptime(value, "%Y-%m-%d").strftime("%Y-%m-%d") == value
+    except (ValueError, TypeError):
+        return False
+
+def is_valid_yyyy_mm_date(value):
+    try:
+        return datetime.strptime(value, "%Y-%m").strftime("%Y-%m") == value
+    except (ValueError, TypeError):
+        return False
+def is_valid_yyyy_date(value):
+    try:
+        return datetime.strptime(value, "%Y").strftime("%Y") == value
+    except (ValueError, TypeError):
+        return False
+
 
 class SeedArtistsFamily:
     def __init__(self):
@@ -567,17 +584,60 @@ class SeedReleasesFamily:
 			releases = self._releases(mbid)
 
 			for release_count, release in enumerate(releases,1):
-				logger.info(f" Processing {release_count}/{len(releases)}")
+				logger.info(f" Processing {release_count}/{len(releases)} releases")
 				# Release (except Secondary release/release-group type)
+
+				# pprint(release)
+				""""
+				Handle and rate quality of dates
+				3 = YYYY-MM-DD
+				2 = YYYY-MM
+				1 = YYYY
+				[[date,rating]]
+				"""
+				date = None
+				possible_dates = [
+					[[None if not release.get("date",None) else release.get("date"),0]],
+					[[release["release-group"].get("first-release-date"),0]],
+					[[release_event.get("date"),0] for release_event in release.get("release-events",None) or [] ]
+				]
+				most_info_date  = [-1,-1,-1]   # position [x,y,rating]
+				is_found = False
+				for x, date_set in enumerate(possible_dates,0):
+					for y, p_date in enumerate(date_set, 0):
+						if not p_date:
+							continue
+						if is_valid_full_date(p_date[0]):
+							p_date[1] = 3
+							date = p_date[0]
+							is_found = True
+							break
+						elif is_valid_yyyy_mm_date(p_date[0]):
+							p_date[1] = 2
+						elif is_valid_yyyy_date(p_date[0]):
+							p_date[1] = 1
+						if p_date[1] > most_info_date[2]:
+							most_info_date = [x,y,p_date[1]]
+					if is_found:
+						break
+				else:
+					logger.warning(f"No full (or None) date found, considering: {possible_dates[most_info_date[0]][most_info_date[1]][0]} |  all dates: {possible_dates}")
+					match most_info_date[2]:
+						case 1:
+							date = f"{possible_dates[most_info_date[0]][most_info_date[1]][0]}-01-01"
+						case 2:
+							date = f"{possible_dates[most_info_date[0]][most_info_date[1]][0]}-01"
+						case _:
+							date = None
+					logger.warning(f"New Extrapolated date: {date} ")
+
 				data = {
 	    			"title":release.get("title"),
 				    "primary_type_id": fetch_id_by_value(ReleaseTypeLookup,"name",release["release-group"].get("primary-type")),
-				    "date": release.get("date"),
+				    "date": date,
 				    "country_id": fetch_id_by_value(CountryLookup, "alpha2", release.get("country")),
 				    "barcode": release.get("barcode"),
 				    "mbid": release.get("id"),
-					# label:
-				    # "total_discs"
 				}
 				insert_multiple_columns_data(Releases,data)
 				release_media = release["media"]
