@@ -7,7 +7,7 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import UUID, JSONB
 from sqlalchemy.orm import declarative_base, sessionmaker, base
 from sqlalchemy.sql import func
-import enum  
+import enum
 import hashlib
 from mca_tools.machine_identifier import  machine_id
 from schema.base import Base, DB_ENGINE, SESSION_MANAGER
@@ -101,19 +101,23 @@ def insert_multiple_columns_data(table, column_value: dict, conflict_columns: li
         row_count = result.rowcount
         logger.debug(f"Inserted {row_count} row with multiple columns.")
         return row_count
-        
+
 
 def fetch_id_by_value(table,identifying_column,value):
-    with SESSION_MANAGER() as session:
-        stmt = select(table.id).where(getattr(table, identifying_column) == value)
-        result = session.execute(stmt)
-        res = result.scalar_one_or_none()
-        logger.debug(f"FETCHED id:{res} from {table} using {identifying_column}:{value}")
-        return res
+	with SESSION_MANAGER() as session:
+		if isinstance(value, str):
+			stmt = select(table.id).where(func.lower(getattr(table, identifying_column)) == func.lower(value))
+		else:
+			stmt = select(table.id).where(getattr(table, identifying_column) == value)
+
+		result = session.execute(stmt)
+		res = result.scalar_one_or_none()
+		logger.debug(f"FETCHED id:{res} from {table} using {identifying_column}:{value}")
+		return res
 
 def get_all_values_of_a_column_in_tb(table,column,sort_column_asc = None):
     with SESSION_MANAGER() as session:
-        stmt = select(getattr(table,column)).order_by(sort_column_asc and getattr(table,sort_column_asc)) 
+        stmt = select(getattr(table,column)).order_by(sort_column_asc and getattr(table,sort_column_asc))
         result = session.execute(stmt)
         data = result.scalars().all()
         logger.debug(data)
@@ -127,7 +131,7 @@ def update_multiple_columns_data(table:Base, id_column:str, id_value:str, column
         # print(rowcount)
         logger.debug(f"Updated {table} :: {id_column} : {id_value} {rowcount} rows")
         return rowcount
-        
+
 def get_all_values_of_multiple_column_in_tb(table:Base,columns:list,sort_column_asc = None):
     with SESSION_MANAGER() as session:
         stmt = select(*[getattr(table,column) for column in columns]).order_by( sort_column_asc and getattr(table,sort_column_asc))
@@ -140,20 +144,20 @@ def get_all_values_of_multiple_column_in_tb(table:Base,columns:list,sort_column_
 # pprint(get_all_values_of_a_column_in_tb(Artists,"mbid"))
 # print(fetch_id_by_value(GenderLookup,"Mixe Group"))
 class Song:
-    def __init__(self,  
-                file_path:str, 
+    def __init__(self,
+                file_path:str,
                 source_artist:str = None, source_title:str = None,
                 source_track_mbid:str = None, source_album_mbid:str = None,
                 track_mbid_valid:bool = None, album_mbid_valid:bool = None):
 
         if not MACHINE_ID:
             print("Something is wrong with machine ID, aborting!!")
-        elif MACHINE_ID:  
+        elif MACHINE_ID:
             # Keys to uniquely find a file in db
             self.MACHINE_ID = MACHINE_ID
             self.file_path =  file_path
             self.id = generate_uuidv7()
-            
+
 
 
             table_file_hash = self.fetch_file_hash_in_db()
@@ -209,7 +213,7 @@ class Song:
     #             Meta_Processor_Table.file_path == self.file_path
     #         )
     #         return session.execute(command).scalar_one_or_none()
-        
+
     # def set_multiple_columns_data(self, value_column:list[tuple[str|enum.Enum|Meta_Processor_Table]]):
     #     with SESSION_MANAGER() as session:
     #         select_command = select(Meta_Processor_Table).where(
@@ -219,8 +223,8 @@ class Song:
     #         row = session.execute(select_command).scalar_one_or_none()
     #         if row:
     #             for value, column in value_column:
-    #                 setattr(row, column.key, value)     # row.column = value        
-    #             row.last_scanned_at = func.now() 
+    #                 setattr(row, column.key, value)     # row.column = value
+    #             row.last_scanned_at = func.now()
     #         else:
     #             print("No row found", row)
     #         session.commit()
@@ -233,13 +237,13 @@ class Song:
     #         )
     #         row = session.execute(select_command).scalar_one_or_none()
     #         if row:
-    #             setattr(row, column.key, value)     # row.column = value        
-    #             row.last_scanned_at = func.now() 
+    #             setattr(row, column.key, value)     # row.column = value
+    #             row.last_scanned_at = func.now()
     #         else:
     #             print("No row found", row)
     #         session.commit()
 
-    
+
     # def update_last_scanned_at(self):
     #     with SESSION_MANAGER() as session:
     #         select_command = select(Meta_Processor_Table).where(
@@ -259,7 +263,7 @@ class Song:
     # def calculate_file_hash(self):
     #     with open(self.file_path,"rb") as f:
     #         return hashlib.sha256(f.read()).hexdigest()
-    
+
 
     # def truncate_table():
     #     pass
@@ -276,9 +280,6 @@ class Song:
     #         ])
     #         return True
     #     return False
-   
+
     # def fetch_file_hash_in_db(self):
     #     return self.fetch_column_data(Meta_Processor_Table.file_hash)
-
-
-
