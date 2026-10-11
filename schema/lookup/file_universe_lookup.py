@@ -97,7 +97,7 @@ class VersionTypeLookup(Base):
     __tablename__ = "version_type_lookup"
 
     id          = Column(SmallInteger, primary_key=True, autoincrement=True)
-    alt_type_id = Column(UUID(True), nullable=True)
+    alt_type_id = Column(UUID(True), nullable=True, unique=True)
     name        = Column(String(64), nullable=False, unique=True)
     description = Column(Text, nullable=True)
     created_at  = Column(TIMESTAMP(timezone=True), nullable=False, server_default=func.now())
@@ -114,7 +114,7 @@ class ReleaseTypeLookup(Base):
     __tablename__ = "release_type_lookup"
 
     id          = Column(SmallInteger, primary_key=True, autoincrement=True)
-    alt_type_id = Column(UUID(True), nullable=True)
+    alt_type_id = Column(UUID(True), nullable=True, unique=True)
     name        = Column(String(64), nullable=False, unique=True)
     description = Column(Text, nullable=True)
     created_at  = Column(TIMESTAMP(timezone=True), nullable=False, server_default=func.now())
@@ -414,10 +414,10 @@ class ISOLanguageLookup(Base):
     id              = Column(SmallInteger, primary_key=True, autoincrement=True)
     name            = Column(String(128), nullable=False, unique=True)   # English name of language
     iso_639_1       = Column(String(2), nullable=True, unique=True)      # 2-letter codes for major languages (may be null for rare langs)
-    iso_639_2       = Column(String(3), nullable=True)                   # Legacy 3-letter, two variants — bibliographic (B-code) and terminological (T-code).
+    iso_639_2       = Column(String(3), nullable=True,  unique=True)                   # Legacy 3-letter, two variants — bibliographic (B-code) and terminological (T-code).
                                                                          # Most languages have the same code for both. Set only when B differs.
 
-    iso_639_3       = Column(String(3), nullable=False)                  # 3-letter code, covers all
+    iso_639_3       = Column(String(3), nullable=False, unique=True)                  # 3-letter code, covers all
     is_active       = Column(Boolean, nullable=False)
     ingestion_source = Column(String(256), nullable=False)
     created_at      = Column(TIMESTAMP(timezone=True), nullable=False, server_default=func.now())
