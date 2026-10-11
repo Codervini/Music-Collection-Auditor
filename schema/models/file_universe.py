@@ -55,12 +55,11 @@ class Artists(Base):
     __tablename__ = "artists"
 
     id               = Column(UUID(as_uuid=True), primary_key=True, server_default=text("uuidv7()"))
-    mca_pid          = Column(String(1024), nullable=True)
     name             = Column(Text, nullable=False,unique=False)                         # display name e.g. "Freddie Mercury"
     sort_name        = Column(Text, nullable=True)                          # sortable e.g. "Mercury, Freddie"
     type_id          = Column(SmallInteger, ForeignKey("artist_type_lookup.id"), nullable=True)
     gender_id        = Column(SmallInteger, ForeignKey("gender_lookup.id"), nullable=True)
-    mbid             = Column(String(36), nullable=True, unique=True)                    # MusicBrainz artist ID
+    mbid             = Column(UUID(as_uuid=True), nullable=True, unique=True)                    # MusicBrainz artist ID
     isni             = Column(String(16), nullable=True)                    # International Standard Name Identifier
     country_id       = Column(SmallInteger, ForeignKey("country_lookup.id"), nullable=True)  # replaces raw country string
     born_or_formed   = Column(Date, nullable=True)
@@ -83,13 +82,12 @@ class Artists(Base):
 class ArtistAliases(Base):
     """
     Alternative names for an artist.
-    One row per alias. An artist can have many aliases.
+    One row per alias per locale per artist. An artist can have many aliases.
     e.g. "The Weeknd" has legal name "Abel Tesfaye"
     """
     __tablename__ = "artist_aliases"
 
     id              = Column(UUID(as_uuid=True), primary_key=True, server_default=text("uuidv7()"))
-    mca_pid         = Column(String(1024), nullable=True)
     artist_id       = Column(UUID(as_uuid=True), ForeignKey("artists.id"), nullable=False)
     alias_type_id   = Column(SmallInteger, ForeignKey("alias_types_lookup.id"), nullable=True)
     name            = Column(Text, nullable=False)                          # the alias
@@ -101,6 +99,7 @@ class ArtistAliases(Base):
     updated_by      = Column(String(64), ForeignKey("machines.id"), nullable=True)
 
     __table_args__ = (
+    	UniqueConstraint("artist_id", "name", "locale_id", name="uq_artist_id_name_locale"),
         Index("ix_artist_aliases_artist_id", "artist_id"),
         Index("ix_artist_aliases_name",      "name"),
         Index("ix_artist_aliases_locale_id", "locale_id"),
@@ -115,7 +114,6 @@ class ArtistLinks(Base):
     __tablename__ = "artist_links"
 
     id              = Column(UUID(as_uuid=True), primary_key=True, server_default=text("uuidv7()"))
-    mca_pid         = Column(String(1024), nullable=True)
     artist_id       = Column(UUID(as_uuid=True), ForeignKey("artists.id"), nullable=False)
     link_type_id    = Column(SmallInteger, ForeignKey("link_types_lookup.id"), nullable=False)
     url             = Column(Text, nullable=False)
@@ -149,7 +147,7 @@ class Works(Base):
     type_id         = Column(SmallInteger, ForeignKey("work_type_lookup.id"), nullable=True)
     iswc            = Column(ARRAY(String(15)), nullable=True)                     # International Standard Musical Work Code
     language_id     = Column(SmallInteger, ForeignKey("iso_language_lookup.id"), nullable=True)  # replaces raw language string
-    mbid            = Column(String(36), nullable=True, unique=True)                     # MusicBrainz work ID
+    mbid            = Column(UUID(as_uuid=True), nullable=True, unique=True)                     # MusicBrainz work ID
     disambiguation  = Column(Text, nullable=True)
     raw_mb_response = Column(JSONB, nullable=True)
     created_at      = Column(TIMESTAMP(timezone=True), nullable=False, server_default=func.now())
@@ -221,7 +219,7 @@ class Recordings(Base):
     duration_ms          = Column(Integer, nullable=True)
     acoustid_fingerprint = Column(Text, nullable=True)
     acoustid_mbid        = Column(String(36), nullable=True)
-    mbid      			 = Column(String(36), nullable=True, unique=True)                # MusicBrainz recording ID
+    mbid      			 = Column(UUID(as_uuid=True), nullable=True, unique=True)                # MusicBrainz recording ID
     isrc                 = Column(ARRAY(String(12)), nullable=True)
     language_id          = Column(SmallInteger, ForeignKey("iso_language_lookup.id"), nullable=True)
     raw_mb_response      = Column(JSONB, nullable=True)
@@ -288,7 +286,7 @@ class Releases(Base):
     date            = Column(Date, nullable=True)
     country_id      = Column(SmallInteger, ForeignKey("country_lookup.id"), nullable=True)    # replaces raw country string
     barcode         = Column(String(32), nullable=True)
-    mbid   			= Column(String(36), nullable=True)
+    mbid   			= Column(UUID(as_uuid=True), nullable=True, unique=True)
     # artwork_url     = Column(Text, nullable=True)
     # artwork_local   = Column(Text, nullable=True)
     # raw_mb_response = Column(JSONB, nullable=True)
@@ -313,12 +311,16 @@ class ReleaseSecondaryType(Base):
     """
     __tablename__ = "release_secondary_types"
 
-    release_id = Column(UUID(as_uuid=True), ForeignKey("releases.id", ondelete="CASCADE"), primary_key=True)
-    type_id = Column(SmallInteger, ForeignKey("release_type_lookup.id"), primary_key=True)
+    release_id 		= Column(UUID(as_uuid=True), ForeignKey("releases.id", ondelete="CASCADE"), primary_key=True)
+    type_id 		= Column(SmallInteger, ForeignKey("release_type_lookup.id"), primary_key=True)
     created_at      = Column(TIMESTAMP(timezone=True), nullable=False, server_default=func.now())
     updated_at      = Column(TIMESTAMP(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now())
     updated_by      = Column(String(64), ForeignKey("machines.id"), nullable=True)
-
+    __table_args__ = (
+    	UniqueConstraint("type_id", "release_id", name="uq_release_secondary_type"),
+        Index("ix_release_secondary_type_id",    "type_id"),
+        Index("ix_release_secondary_id",    "release_id"),
+    )
 
 class ReleaseType(Base):
     """
@@ -335,6 +337,7 @@ class ReleaseType(Base):
     updated_by      = Column(String(64), ForeignKey("machines.id"), nullable=True)
 
     __table_args__ = (
+    	UniqueConstraint("type_id", "release_id", name="uq_release_type"),
         Index("ix_release_type_id",    "type_id"),
         Index("ix_release_id",    "release_id"),
     )
@@ -379,7 +382,7 @@ class ReleaseMedia(Base):
     title    			= Column(Text,nullable=True)
     track_count			= Column(SmallInteger,nullable=True)
     position 			= Column(SmallInteger,nullable=True)
-    mbid				= Column(UUID(True),nullable=True)
+    mbid				= Column(UUID(True),nullable=True, unique=True)
     format              = Column(SmallInteger, ForeignKey("media_format_lookup.id"), nullable=True)
     created_at          = Column(TIMESTAMP(timezone=True), nullable=False, server_default=func.now())
     updated_at          = Column(TIMESTAMP(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now())
