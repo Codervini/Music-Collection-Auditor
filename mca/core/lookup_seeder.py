@@ -5,7 +5,7 @@ from babel.core import Locale, UnknownLocaleError
 from babel.localedata import locale_identifiers
 from dotenv import dotenv_values
 
-from mca.core.db_butler import fetch_id_by_value, insert_multiple_columns_data
+from mca.core.db_butler import insert_multiple_columns_data
 from mca.core.logger import set_logger
 from mca_tools.cacher.api_cacher import get_session
 from mca_tools.utils import api_request_handler
@@ -33,7 +33,7 @@ def seed_country_lookup_restcountries():
                             "continent":", ".join(data["data"]["objects"][i]["continents"])
                             }
             insert_multiple_columns_data(CountryLookup,columns_data)
-    logger.info(" Country Lookup Seeded")
+    logger.info("Country Lookup Seeded from Rest Countries API")
 
 def seed_gender_lookup():
     genders = [
@@ -61,7 +61,7 @@ def seed_gender_lookup():
     ]
     for i in genders:
         insert_multiple_columns_data(GenderLookup,{"name":i[0],"description":i[1]})
-    logger.info(" Gender Lookup Seeded")
+    logger.info("Gender Lookup Seeded")
 
 def seed_artist_type_lookup():
     artist_types = [
@@ -75,7 +75,7 @@ def seed_artist_type_lookup():
     ]
     for i in artist_types:
         insert_multiple_columns_data(ArtistTypeLookup,{"name":i[0],"description":i[1],"alt_type_id":i[2],"ingestion_source":i[3]})
-    logger.info(" Artist Type Lookup Seeded")
+    logger.info("Artist Type Lookup Seeded")
 
 def seed_alias_types_lookup():
     alias_types = [
@@ -96,7 +96,7 @@ def seed_alias_types_lookup():
     ]
     for i in alias_types:
             insert_multiple_columns_data(AliasTypeLookup,{"name":i[0],"description":i[1]})
-    logger.info(" Alias Type Lookup Seeded")
+    logger.info("Alias Type Lookup Seeded")
 
 
 def seed_locale_lookup():
@@ -116,7 +116,7 @@ def seed_locale_lookup():
             })
         except UnknownLocaleError:
             continue
-    logger.info(" Locale Lookup Seeded")
+    logger.info("Locale Lookup Seeded")
 
 def seed_link_types_lookup():
     link_types = [
@@ -199,7 +199,7 @@ def seed_link_types_lookup():
     ]
     for i in link_types:
             insert_multiple_columns_data(LinkTypeLookup,{"name":i[0],"base_url":i[1],"description":i[2],"alt_type_id":i[3],"ingestion_source":i[4]})
-    logger.info(" Links Type Lookup Seeded")
+    logger.info("Link Type Lookup Seeded")
 
 def seed_work_type_lookup():
     work_types = [
@@ -235,7 +235,7 @@ def seed_work_type_lookup():
     ]
     for i in work_types:
                 insert_multiple_columns_data(WorkTypeLookup,{"name":i["name"],"description":i["description"]})
-    logger.info(" Work Type Lookup Seeded")
+    logger.info("Work Type Lookup Seeded")
 
 def seed_iso_language_lookup():
     import importlib.metadata
@@ -255,7 +255,7 @@ def seed_iso_language_lookup():
             "ingestion_source": ingestion_source,
         })
 
-    logger.info(" ISO Language Lookup Seeded")
+    logger.info("ISO Language Lookup Seeded")
 
 def seed_artist_roles_lookup():
     ARTIST_ROLES = [
@@ -338,7 +338,7 @@ def seed_artist_roles_lookup():
     for i in ARTIST_ROLES:
         insert_multiple_columns_data(ArtistRolesLookup,{"name":i[0],"description":i[1]})
 
-    logger.info(" Artist Roles Type Lookup Seeded")
+    logger.info("Artist Roles Type Lookup Seeded")
 
 def seed_credit_source_lookup():
     CREDIT_SOURCE_SEED = [
@@ -409,8 +409,7 @@ def seed_credit_source_lookup():
     ]
     for i in CREDIT_SOURCE_SEED:
             insert_multiple_columns_data(CreditSourceLookup,{"name":i[0],"source_url":i[1],"description":i[2]})
-
-    logger.info(" Credit Source Lookup Seeded")
+    logger.info("Credit Source Lookup Seeded")
 
 def seed_version_type_lookup():
     version_type_data = [
@@ -438,7 +437,7 @@ def seed_version_type_lookup():
 ]
     for i in version_type_data:
             insert_multiple_columns_data(VersionTypeLookup,{"name":i[0],"alt_type_id":i[1],"description":i[2]})
-    logger.info(" Version Type Lookup Seeded")
+    logger.info("Version Type Lookup Seeded")
 
 
 def seed_release_type_lookup():
@@ -495,7 +494,7 @@ def seed_release_type_lookup():
 	]
 	for item in RELEASE_TYPE_LOOKUP_DATA:
 		insert_multiple_columns_data(ReleaseTypeLookup,{"alt_type_id": item[0], "name": item[1], "description": item[2]})
-	logger.info(" Release Type Lookup Seeded")
+	logger.info("Release Type Lookup Seeded")
 
 def seed_media_format_lookup():
     from datetime import date
@@ -652,7 +651,7 @@ def seed_media_format_lookup():
     ]
     for item in MEDIA_FORMAT_DATA:
         insert_multiple_columns_data(MediaFormatLookup,{"name": item[0], "rarity": item[1], "description": item[2],"data_of_creation":item[3]})
-    logger.info(" Media Format Lookup Seeded")
+    logger.info("Media Format Lookup Seeded")
 
 def seed_all_lookup():
 	'''
