@@ -3,10 +3,11 @@ import csv
 import inspect
 import json
 import time
+import uuid
 from datetime import date
 from pathlib import Path
 from pprint import pprint
-import uuid
+
 import requests
 from dotenv import dotenv_values
 
@@ -23,7 +24,7 @@ from mca_tools.cacher.api_cacher import *
 from mca_tools.seeder_audit.audit_flusher import *
 from mca_tools.seeder_audit.audit_writer import *
 from mca_tools.seeder_audit.orphan_scanner import *
-from mca_tools.utils import api_request_handler, coerce_to_date
+from mca_tools.utils import api_request_handler, coerce_to_date, validate_date
 from schema.lookup.file_universe_lookup import *
 from schema.models.file_universe import *
 
@@ -31,8 +32,8 @@ CONFIG_CONSTANTS = dotenv_values(Path("config",".env"))
 mb_header = {"User-Agent": f"{CONFIG_CONSTANTS["APP_NAME"]}/{CONFIG_CONSTANTS["VERSION"]} ( {CONFIG_CONSTANTS["CONTACT_EMAIL"]} )"}
 logger = set_logger(__name__)
 lastfm_api_key = CONFIG_CONSTANTS["LASTFM_API_KEY"]
-lastfm_session = get_session("lastfm",60)
-musicbrainz_session = get_session("musicbrainz",60)
+lastfm_session = get_session("lastfm")
+musicbrainz_session = get_session("musicbrainz")
 
 def discover_artists_lastfm(artist_discovery_limit:int = 50) -> dict:
     artist_and_mbid = {}
@@ -100,8 +101,9 @@ class SeedArtistsFamily:
         artist_and_mbid = discover_artists_lastfm(artist_discovery_limit)
         for name,mbid in artist_and_mbid.items():
             self.artist_and_mbid[mbid] = name
-            pc.set("lastfm",mbid,{"name":name})
-            inserted  = insert_multiple_columns_data(Artists,{"name":name,"mbid":mbid})
+            # mbid = uuid.UUID(mbid) if mbid else None
+            # pc.set("lastfm",mbid,{"name":name})
+            inserted  = insert_multiple_columns_data(Artists,{"name":name,"mbid":uuid.UUID(mbid) if mbid else None})
             if inserted:
                 auditor.record(Artists.__tablename__,mbid,status="inserted")
             else:
@@ -112,7 +114,7 @@ class SeedArtistsFamily:
                 print(name,"================",v)
                 pc.set("lastfm",v[0],{"name":name})
                 self.artist_and_mbid[v[0]] = name
-                inserted  = insert_multiple_columns_data(Artists,{"name":name,"mbid":v[0]})
+                inserted  = insert_multiple_columns_data(Artists,{"name":name,"mbid":uuid.UUID(v[0])})
                 if inserted:
                     auditor.record(Artists.__tablename__,v[0],status="inserted")
                 else:
@@ -192,7 +194,7 @@ class SeedArtistsFamily:
             if parsed and len(parsed["raw_mb_response"]["aliases"]) > 0:
                 aliases = parsed["raw_mb_response"]["aliases"]
                 for alias in aliases:
-                    data = {"artist_id":fetch_id_by_value(Artists,"mbid",uuid.UUID(mbid)),
+                    data = {"artist_id":fetch_id_by_value(Artists,"mbid", mbid or None),
                             "alias_type_id": fetch_id_by_value(AliasTypeLookup,"name",(alias.get("type") or "Unspecified").capitalize()),
                             "name":alias.get("name","Unknown"),
                             "sort_name":alias.get("sort-name","Unknown"),
@@ -345,11 +347,11 @@ class SeedWorksFamily():
                 if not credit["artist"]["id"]:
                     logger.warning(f"{count}/{len(all_credits["relations"])} Work-Credit relation has no Artist MBID, skipping")
                     continue
-                if not fetch_id_by_value(Artists,"mbid",uuid.UUID(credit["artist"]["id"])):
+                if not fetch_id_by_value(Artists,"mbid",uuid.UUID(credit["artist"]["id"]) or None):
                     d = {
                         "name":credit["artist"]["name"],
                         "sort_name":credit["artist"]["sort-name"],
-                        "type_id":fetch_id_by_value(ArtistTypeLookup,"alt_type_id",uuid.UUID(credit["artist"]["type-id"])),
+                        "type_id":fetch_id_by_value(ArtistTypeLookup,"alt_type_id",uuid.UUID(credit["artist"]["type-id"]) if credit["artist"]["type-id"] else None),
                         "disambiguation": credit["artist"]["disambiguation"],
                         "country_id": fetch_id_by_value(CountryLookup, "alpha2", credit["artist"]["country"]),
                         "mbid":credit["artist"]["id"]
@@ -357,7 +359,7 @@ class SeedWorksFamily():
                     insert_multiple_columns_data(Artists,d)
                 data = {
                     "work_id":work[0],
-                    "artist_id":fetch_id_by_value(Artists,"mbid",uuid.UUID(credit["artist"]["id"])),
+                    "artist_id":fetch_id_by_value(Artists,"mbid",uuid.UUID(credit["artist"]["id"]) if credit["artist"]["id"] else None),
                     "role_id":fetch_id_by_value(ArtistRolesLookup,"name",(credit["type"] or "").lower()),
                     "credit_source_id":(fetch_id_by_value(CreditSourceLookup,"name",credit["source-credit"]) or None),
                     "credit_source_url": api,
@@ -427,7 +429,7 @@ class SeedRecordingsFamily():
             for relation_count, relation in enumerate(record_details["relations"],1):
                 logger.info(f" Processing {relation_count}/{len(record_details["relations"])} relations of recording | mbid: {record.get("id")}")
                 if relation.get("target-type") == "work":
-                    if not fetch_id_by_value(Works,"mbid", uuid.UUID(relation["work"]["id"])):
+                    if not fetch_id_by_value(Works,"mbid", uuid.UUID(relation["work"]["id"]) or None):
                         # If such work doesn't exist in Works table
                         work_data = {
                             "title": relation["work"].get("title"),
@@ -439,12 +441,12 @@ class SeedRecordingsFamily():
                             "raw_mb_response":relation["work"]
                         }
                         insert_multiple_columns_data(Works,work_data)
-                    data["work_id"] =  fetch_id_by_value(Works,"mbid", uuid.UUID(relation["work"]["id"]))
+                    data["work_id"] =  fetch_id_by_value(Works,"mbid", uuid.UUID(relation["work"]["id"]) or None)
                 elif relation.get("target-type") == "recording":
                     # Insert related recordings data of the current recording to tb
                     related_recording = {
                         "work_id": None,
-                        "version_type_id": fetch_id_by_value(VersionTypeLookup,"alt_type_id", uuid.UUID(relation.get("type-id"))),
+                        "version_type_id": fetch_id_by_value(VersionTypeLookup,"alt_type_id", uuid.UUID(relation.get("type-id"))  or None),
                         "official_title": relation["recording"].get("title"),
                         "version_name": None,
                         "display_title": None,
@@ -500,21 +502,22 @@ class SeedRecordingsFamily():
         for record_count, (id, title, mbid) in enumerate(records_table,1):
             api = f"https://musicbrainz.org/ws/2/recording/{mbid}?inc=isrcs+artist-credits+recording-rels+label-rels+artist-rels+work-rels&fmt=json"
             record_details = api_request_handler(api, musicbrainz_session, mb_header)
+            logger.info(f"Processing {record_count}/{len(records_table)} recordings for seeding its credits")
 
             #Main Artist
             for artist in record_details["artist-credit"]:
-                artist_id = fetch_id_by_value(Artists,"mbid",uuid.UUID(artist["artist"]["id"]))
+                artist_id = fetch_id_by_value(Artists,"mbid",uuid.UUID(artist["artist"]["id"]) if artist["artist"]["id"] else None)
                 if not artist_id:
                     artist_data = {
                         "name":artist["artist"]["name"],
                         "sort_name":artist["artist"]["sort-name"],
-                        "type_id":fetch_id_by_value(ArtistTypeLookup,"alt_type_id",uuid.UUID(artist["artist"]["type-id"])),
+                        "type_id":fetch_id_by_value(ArtistTypeLookup,"alt_type_id",uuid.UUID(artist["artist"]["type-id"]) if artist["artist"]["type-id"] else None),
                         "disambiguation": artist["artist"]["disambiguation"],
                         "country_id": fetch_id_by_value(CountryLookup, "alpha2", artist["artist"]["country"]),
                         "mbid":artist["artist"]["id"]
                     }
                     insert_multiple_columns_data(Artists,artist_data)
-                    artist_id = fetch_id_by_value(Artists,"mbid",uuid.UUID(artist["artist"]["id"]))
+                    artist_id = fetch_id_by_value(Artists,"mbid",uuid.UUID(artist["artist"]["id"]) or None)
                 artist_credit_data = {
                     "recording_id":id,
                     "artist_id": artist_id,
@@ -531,18 +534,18 @@ class SeedRecordingsFamily():
             for relation in record_details["relations"]:
                 if relation.get("target-type") != "artist":
                     continue
-                artist_id = fetch_id_by_value(Artists,"mbid",uuid.UUID(relation["artist"]["id"]))
+                artist_id = fetch_id_by_value(Artists,"mbid",uuid.UUID(relation["artist"]["id"]) or None)
                 if not artist_id:
                     artist_data = {
                         "name":relation["artist"]["name"],
                         "sort_name":relation["artist"]["sort-name"],
-                        "type_id":fetch_id_by_value(ArtistTypeLookup,"alt_type_id",uuid.UUID(relation["artist"]["type-id"])),
+                        "type_id":fetch_id_by_value(ArtistTypeLookup,"alt_type_id",uuid.UUID(relation["artist"]["type-id"]) if relation["artist"]["type-id"] else None),
                         "disambiguation": relation["artist"]["disambiguation"],
                         "country_id": fetch_id_by_value(CountryLookup, "alpha2", relation["artist"]["country"]),
                         "mbid":relation["artist"]["id"]
                     }
                     insert_multiple_columns_data(Artists,artist_data)
-                    artist_id = fetch_id_by_value(Artists,"mbid",uuid.UUID(relation["artist"]["id"]))
+                    artist_id = fetch_id_by_value(Artists,"mbid",uuid.UUID(relation["artist"]["id"]) or None)
                 # print(relation.get("type"))
                 rel_artist_credit_data = {
                     "recording_id":id,
@@ -573,7 +576,7 @@ class SeedReleasesFamily:
 				additional_batch = self._fetch_releases(mbid,offset,100)
 				releases.extend(additional_batch.get("releases"))
 		return releases
-	def seed_releases_and_media_from_recordings(self):
+	def seed_releases_family_from_recordings_mb(self):
 		auditor = AuditWriter(self.session,seeder_name=inspect.currentframe().f_code.co_name)
 		logger.info(f"---------------------------Starting to seed releases for {len(self.recordings_tb_data)} recordings from Musicbrainz---------------------------")
 		for recording_count , (id,name,mbid) in enumerate(self.recordings_tb_data,1):
@@ -586,51 +589,13 @@ class SeedReleasesFamily:
 			for release_count, release in enumerate(releases,1):
 				logger.info(f" Processing {release_count}/{len(releases)} releases")
 				# Release (except Secondary release/release-group type)
-
-				# pprint(release)
-				""""
-				Handle and rate quality of dates
-				3 = YYYY-MM-DD
-				2 = YYYY-MM
-				1 = YYYY
-				[[date,rating]]
-				"""
-				date = None
+				
 				possible_dates = [
 					[[None if not release.get("date",None) else release.get("date"),0]],
 					[[release["release-group"].get("first-release-date"),0]],
 					[[release_event.get("date"),0] for release_event in release.get("release-events",None) or [] ]
 				]
-				most_info_date  = [-1,-1,-1]   # position [x,y,rating]
-				is_found = False
-				for x, date_set in enumerate(possible_dates,0):
-					for y, p_date in enumerate(date_set, 0):
-						if not p_date:
-							continue
-						if is_valid_full_date(p_date[0]):
-							p_date[1] = 3
-							date = p_date[0]
-							is_found = True
-							break
-						elif is_valid_yyyy_mm_date(p_date[0]):
-							p_date[1] = 2
-						elif is_valid_yyyy_date(p_date[0]):
-							p_date[1] = 1
-						if p_date[1] > most_info_date[2]:
-							most_info_date = [x,y,p_date[1]]
-					if is_found:
-						break
-				else:
-					logger.warning(f"No full (or None) date found, considering: {possible_dates[most_info_date[0]][most_info_date[1]][0]} |  all dates: {possible_dates}")
-					match most_info_date[2]:
-						case 1:
-							date = f"{possible_dates[most_info_date[0]][most_info_date[1]][0]}-01-01"
-						case 2:
-							date = f"{possible_dates[most_info_date[0]][most_info_date[1]][0]}-01"
-						case _:
-							date = None
-					logger.warning(f"New Extrapolated date: {date} ")
-
+				date = validate_date(possible_dates)
 				logger.info("Seeding Release...")
 				data = {
 	    			"title":release.get("title"),
@@ -643,14 +608,13 @@ class SeedReleasesFamily:
 				insert_multiple_columns_data(Releases,data)
 
 				release_media = release["media"]
-				release_id = fetch_id_by_value(Releases,"mbid",uuid.UUID(release.get("id")))
+				release_id = fetch_id_by_value(Releases,"mbid",uuid.UUID(release.get("id")) if release.get("id") else None)
 				secondary_release_type = release["release-group"].get("secondary-types", None)
 
 				# Secondary Release-group type
 				if release_id and release_media:
 					logger.info("Seeding Secondary Release type...")
 					for type in secondary_release_type:
-						# print(fetch_id_by_value(ReleaseTypeLookup,"name",type))
 						data = {
 						"release_id": release_id,
                         "type_id": fetch_id_by_value(ReleaseTypeLookup,"name",type)
@@ -673,23 +637,21 @@ class SeedReleasesFamily:
 
 				# Release Credits
 				release_credit = release["release-group"].get("artist-credit")
-				# print(release_id)
-				# print(release_credit)
 				if release_id and release_credit:
 					logger.info("Seeding Release Credits...")
 					for credit in release_credit:
-						artist_id = fetch_id_by_value(Artists, "mbid", uuid.UUID(credit["artist"].get("id")))
+						artist_id = fetch_id_by_value(Artists, "mbid", uuid.UUID(credit["artist"].get("id")) if credit["artist"].get("id") else None)
 						if not artist_id:
 							artist_data = {
 		                        "name":credit["artist"]["name"],
 		                        "sort_name":credit["artist"]["sort-name"],
-		                        "type_id":fetch_id_by_value(ArtistTypeLookup,"alt_type_id",uuid.UUID(credit["artist"]["type-id"])),
+		                        "type_id":fetch_id_by_value(ArtistTypeLookup,"alt_type_id",uuid.UUID(credit["artist"]["type-id"]) if credit["artist"]["type-id"] else None),
 		                        "disambiguation": credit["artist"]["disambiguation"],
 		                        "country_id": fetch_id_by_value(CountryLookup, "alpha2", credit["artist"]["country"]),
 		                        "mbid":credit["artist"]["id"]
 							}
 							insert_multiple_columns_data(Artists,artist_data)
-							artist_id = fetch_id_by_value(Artists, "mbid", uuid.UUID(credit["artist"].get("id")))
+							artist_id = fetch_id_by_value(Artists, "mbid", uuid.UUID(credit["artist"].get("id")) if  credit["artist"].get("id") else None)
 
 						release_credit_data = {
 							"release_id": release_id,
@@ -704,12 +666,12 @@ class SeedReleasesFamily:
 		auditor.finish()
 
 
-SeedArtistsFamily().seed_artists(10,1)
-SeedArtistsFamily().seed_artist_props_musicbrainz()
-SeedArtistsFamily().seed_artist_aliases()
-SeedArtistsFamily().seed_artist_link()
-SeedWorksFamily().seed_works_mb()
-SeedWorksFamily().seed_work_credits()
-SeedRecordingsFamily().seed_recordings_from_works_mb()
-SeedRecordingsFamily().seed_recording_credits_from_mb()
-SeedReleasesFamily().seed_releases_and_media_from_recordings()
+# SeedArtistsFamily().seed_artists(10,1)
+# SeedArtistsFamily().seed_artist_props_musicbrainz()
+# SeedArtistsFamily().seed_artist_aliases()
+# SeedArtistsFamily().seed_artist_link()
+# SeedWorksFamily().seed_works_mb()
+# SeedWorksFamily().seed_work_credits()
+# SeedRecordingsFamily().seed_recordings_from_works_mb()
+# SeedRecordingsFamily().seed_recording_credits_from_mb()
+SeedReleasesFamily().seed_releases_family_from_recordings_mb()
