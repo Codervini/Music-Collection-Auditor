@@ -140,6 +140,14 @@ def get_all_values_of_multiple_column_in_tb(table:Base,columns:list,sort_column_
         # pprint(data)
         logger.debug(data)
     return data
+
+def get_mbid_from_artist_and_title(table, artist, title):
+	with SESSION_MANAGER() as session:
+		stmt = select(getattr(table,"mbid")).where(getattr(table,artist) == artist, getattr(table,title) == title)
+		result = session.scalar(stmt)
+		logger.debug(result)
+		print(result,"  ee")
+	return result
 # get_all_values_of_multiple_column_in_tb(Artists,["id","name","mbid"],"created_at")
 # pprint(get_all_values_of_a_column_in_tb(Artists,"mbid"))
 # print(fetch_id_by_value(GenderLookup,"Mixe Group"))
