@@ -20,3 +20,4 @@ config/
 .cache
 seed/
 tmp/
+.zed/
