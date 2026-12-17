@@ -2,10 +2,10 @@ import time
 from datetime import date, datetime
 
 import requests
-from requests_cache import CachedSession
 from uuid_extensions import uuid7
 
 from mca.core.logger import set_logger
+from mca_tools.cacher.api_cacher import McaCachedSession
 
 logger = set_logger(__name__)
 
@@ -13,7 +13,7 @@ logger = set_logger(__name__)
 def generate_uuidv7():
     return uuid7()
 
-def api_request_handler(api, session:CachedSession, header=None, retries=5):
+def api_request_handler(api, session:McaCachedSession, header=None, retries=5):
     for attempt in range(1, retries + 1):
         try:
             match header:
@@ -26,6 +26,10 @@ def api_request_handler(api, session:CachedSession, header=None, retries=5):
 
             if response.status_code == 404:
                 logger.warning(f"Resource not found | status={response.status_code} | url={api}")
+                response.raise_for_status()
+
+            if response.status_code == 400:
+                logger.warning(f"Client-side error | status={response.status_code} | url={api}")
                 response.raise_for_status()
 
             if response.status_code == 200:
