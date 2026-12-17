@@ -565,7 +565,7 @@ class SeedReleasesFamily:
 		self.recordings_tb_data = get_all_values_of_multiple_column_in_tb(Recordings,["id","official_title","mbid"])
 		self.session = SESSION_MANAGER()
 	def _fetch_releases(self,mbid,offset,limit=100):
-		self.api=f"https://musicbrainz.org/ws/2/release?recording={mbid}&offset={offset}&limit={limit}&inc=media+release-groups+artist-credits&fmt=json"
+		self.api=f"https://musicbrainz.org/ws/2/release?recording={mbid}&offset={offset}&limit={limit}&inc=media+release-groups+artist-credits+tags+genres&fmt=json"
 		return api_request_handler(self.api,musicbrainz_session,mb_header)
 	def _releases(self,mbid):
 		releases = []
@@ -589,7 +589,7 @@ class SeedReleasesFamily:
 			for release_count, release in enumerate(releases,1):
 				logger.info(f" Processing {release_count}/{len(releases)} releases")
 				# Release (except Secondary release/release-group type)
-				
+
 				possible_dates = [
 					[[None if not release.get("date",None) else release.get("date"),0]],
 					[[release["release-group"].get("first-release-date"),0]],
@@ -665,7 +665,9 @@ class SeedReleasesFamily:
 						insert_multiple_columns_data(ReleaseCredits, release_credit_data)
 		auditor.finish()
 
-
+class SeedAllFamilyTags:
+	def __init__(self) -> None:
+		pass
 # SeedArtistsFamily().seed_artists(10,1)
 # SeedArtistsFamily().seed_artist_props_musicbrainz()
 # SeedArtistsFamily().seed_artist_aliases()
